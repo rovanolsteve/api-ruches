@@ -1,45 +1,32 @@
-from fastapi import FastAPI, Depends, HTTPException
 
-app = FastAPI()
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import JSONResponse
+
+from app.routeurs import ruches, sites, mesures, alertes
+
+app = FastAPI(title="API Ruches")
 
 
-# Vérifier le rôle de l'utilisateur
-def verifier_apiculteur(role: str = "apiculteur"):
-    if role != "apiculteur":
-        raise HTTPException(
-            status_code=403,
-            detail="Accès réservé aux apiculteurs"
+app.include_router(ruches.routeur)
+app.include_router(sites.routeur)
+app.include_router(mesures.routeur)
+app.include_router(alertes.routeur)
+
+
+@app.exception_handler(HTTPException)
+async def gerer_erreur(request: Request, exc: HTTPException):
+    if isinstance(exc.detail, dict):
+        return JSONResponse(
+            status_code=exc.status_code,
+            content=exc.detail
         )
 
-
-def verifier_administrateur(role: str = "administrateur"):
-    if role != "administrateur":
-        raise HTTPException(
-            status_code=403,
-            detail="Accès réservé aux administrateurs"
-        )
-
-    
-# QUESTION 1 : Créer une ruche
-@app.post("/ruches")
-def creer_ruche(
-    autorisation: None = Depends(verifier_apiculteur)
-):
-    return {"message": "Ruche créée avec succès"}
+    return JSONResponse(
+        status_code=exc.status_code,
+        content={"detail": exc.detail}
+    )
 
 
-# QUESTION 2 : Créer un site
-@app.post("/sites")
-def creer_site(
-    autorisation: None = Depends(verifier_administrateur)
-):
-    return {"message": "Site créé avec succès"}
-
-
-# QUESTION 3 : Supprimer un site
-@app.delete("/sites/{site_id}")
-def supprimer_site(
-    site_id: int,
-    autorisation: None = Depends(verifier_administrateur)
-):
-    return {"message": f"Site {site_id} supprimé"}
+@app.get("/")
+def accueil():
+    return {"statut": "API Marche bien"}
